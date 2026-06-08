@@ -34,6 +34,11 @@ namespace Microsoft.Plugin.WindowWalker.Components
         private readonly List<Window> windows = new List<Window>();
 
         /// <summary>
+        /// Monitor handle captured at the start of each enumeration for per-monitor filtering.
+        /// </summary>
+        private IntPtr _currentMonitorHandle;
+
+        /// <summary>
         /// An instance of the class OpenWindows
         /// </summary>
         private static OpenWindows instance;
@@ -75,6 +80,12 @@ namespace Microsoft.Plugin.WindowWalker.Components
         /// </summary>
         internal void UpdateOpenWindowsList(CancellationToken cancellationToken)
         {
+            if (WindowWalkerSettings.Instance.ResultsFromCurrentMonitorOnly)
+            {
+                NativeMethods.GetCursorPos(out var cursorPos);
+                _currentMonitorHandle = NativeMethods.MonitorFromPoint(cursorPos, 1u); // MONITOR_DEFAULTTOPRIMARY
+            }
+
             var tokenHandle = GCHandle.Alloc(cancellationToken);
             try
             {
@@ -117,7 +128,8 @@ namespace Microsoft.Plugin.WindowWalker.Components
             if (newWindow.IsWindow && newWindow.Visible && newWindow.IsOwner &&
                 (!newWindow.IsToolWindow || newWindow.IsAppWindow) && !newWindow.TaskListDeleted &&
                 (newWindow.Desktop.IsVisible || !WindowWalkerSettings.Instance.ResultsFromVisibleDesktopOnly || Main.VirtualDesktopHelperInstance.GetDesktopCount() < 2) &&
-                newWindow.ClassName != "Windows.UI.Core.CoreWindow" && newWindow.Process.Name != _powerLauncherExe)
+                newWindow.ClassName != "Windows.UI.Core.CoreWindow" && newWindow.Process.Name != _powerLauncherExe &&
+                (!WindowWalkerSettings.Instance.ResultsFromCurrentMonitorOnly || newWindow.Monitor == _currentMonitorHandle))
             {
                 // To hide (not add) preloaded uwp app windows that are invisible to the user and other cloaked windows, we check the cloak state. (Issue #13637.)
                 // (If user asking to see cloaked uwp app windows again we can add an optional plugin setting in the future.)

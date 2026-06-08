@@ -284,6 +284,15 @@ namespace Microsoft.Plugin.WindowWalker.Properties {
                 return ResourceManager.GetString("wox_plugin_windowwalker_SettingResultsVisibleDesktop", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Show only results from current monitor.
+        /// </summary>
+        public static string wox_plugin_windowwalker_SettingResultsCurrentMonitorOnly {
+            get {
+                return ResourceManager.GetString("wox_plugin_windowwalker_SettingResultsCurrentMonitorOnly", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Show desktop name in the subtitle.

@@ -35,6 +35,11 @@ namespace Microsoft.Plugin.WindowWalker.Components
         internal bool ResultsFromVisibleDesktopOnly { get; private set; }
 
         /// <summary>
+        /// Gets a value indicating whether results are restricted to windows on the same monitor as the cursor.
+        /// </summary>
+        internal bool ResultsFromCurrentMonitorOnly { get; private set; }
+
+        /// <summary>
         /// Gets a value indicating whether the process id is shown in the subtitle.
         /// </summary>
         internal bool SubtitleShowPid { get; private set; }
@@ -117,6 +122,12 @@ namespace Microsoft.Plugin.WindowWalker.Components
                 },
                 new PluginAdditionalOption
                 {
+                    Key = nameof(ResultsFromCurrentMonitorOnly),
+                    DisplayLabel = Resources.wox_plugin_windowwalker_SettingResultsCurrentMonitorOnly,
+                    Value = false,
+                },
+                new PluginAdditionalOption
+                {
                     Key = nameof(SubtitleShowPid),
                     DisplayLabel = Resources.wox_plugin_windowwalker_SettingSubtitlePid,
                     Value = false,
@@ -178,6 +189,7 @@ namespace Microsoft.Plugin.WindowWalker.Components
             }
 
             ResultsFromVisibleDesktopOnly = GetSettingOrDefault(settings, nameof(ResultsFromVisibleDesktopOnly));
+            ResultsFromCurrentMonitorOnly = GetSettingOrDefault(settings, nameof(ResultsFromCurrentMonitorOnly));
             SubtitleShowPid = GetSettingOrDefault(settings, nameof(SubtitleShowPid));
             SubtitleShowDesktopName = GetSettingOrDefault(settings, nameof(SubtitleShowDesktopName));
             ConfirmKillProcess = GetSettingOrDefault(settings, nameof(ConfirmKillProcess));

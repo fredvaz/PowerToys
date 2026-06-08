@@ -198,6 +198,17 @@ namespace Microsoft.Plugin.WindowWalker.Components
         }
 
         /// <summary>
+        /// Gets the handle of the monitor that contains the largest area of the window.
+        /// </summary>
+        internal IntPtr Monitor
+        {
+            get
+            {
+                return NativeMethods.MonitorFromWindow(hwnd, 2u); // MONITOR_DEFAULTTONEAREST
+            }
+        }
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="Window"/> class.
         /// Initializes a new Window representation
         /// </summary>

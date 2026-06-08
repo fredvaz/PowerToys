@@ -23,11 +23,12 @@ namespace Microsoft.Plugin.WindowWalker.UnitTests
             var result = settings?.Length;
 
             // Assert
-            Assert.AreEqual(8, result);
+            Assert.AreEqual(9, result);
         }
 
         [DataTestMethod]
         [DataRow("ResultsFromVisibleDesktopOnly")]
+        [DataRow("ResultsFromCurrentMonitorOnly")]
         [DataRow("SubtitleShowPid")]
         [DataRow("SubtitleShowDesktopName")]
         [DataRow("ConfirmKillProcess")]
@@ -49,6 +50,7 @@ namespace Microsoft.Plugin.WindowWalker.UnitTests
 
         [DataTestMethod]
         [DataRow("ResultsFromVisibleDesktopOnly", false)]
+        [DataRow("ResultsFromCurrentMonitorOnly", false)]
         [DataRow("SubtitleShowPid", false)]
         [DataRow("SubtitleShowDesktopName", true)]
         [DataRow("ConfirmKillProcess", true)]
@@ -67,6 +69,16 @@ namespace Microsoft.Plugin.WindowWalker.UnitTests
 
             // Assert
             Assert.AreEqual(valueExpected, result);
+        }
+
+        [TestMethod]
+        public void CurrentMonitorFilterDefaultIsDisabled()
+        {
+            // Verify that per-monitor filtering is opt-in and does not change existing behavior by default.
+            WindowWalkerSettings setting = WindowWalkerSettings.Instance;
+            PropertyInfo propertyInfo = setting?.GetType()?.GetProperty("ResultsFromCurrentMonitorOnly", BindingFlags.NonPublic | BindingFlags.Instance);
+            var result = (bool?)propertyInfo?.GetValue(setting);
+            Assert.IsFalse(result);
         }
     }
 }
