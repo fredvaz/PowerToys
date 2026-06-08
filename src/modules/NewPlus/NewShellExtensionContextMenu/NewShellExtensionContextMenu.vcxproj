@@ -3,7 +3,7 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <Import Project="$(RepoRoot)packages\Microsoft.Windows.CppWinRT.2.0.250303.1\build\native\Microsoft.Windows.CppWinRT.props" Condition="Exists('$(RepoRoot)packages\Microsoft.Windows.CppWinRT.2.0.250303.1\build\native\Microsoft.Windows.CppWinRT.props')" />
   <Target Name="GenerateResourceFiles" BeforeTargets="PrepareForBuild">
-    <Exec Command="powershell -NonInteractive -executionpolicy Unrestricted $(RepoRoot)tools\build\convert-resx-to-rc.ps1 $(MSBuildThisFileDirectory) resource.base.h resource.h new.base.rc new.rc" />
+    <Exec Command="powershell -NonInteractive -executionpolicy Unrestricted -Command &quot;&amp; '$(RepoRoot)tools\build\convert-resx-to-rc.ps1' '$(MSBuildThisFileDirectory)' resource.base.h resource.h new.base.rc new.rc&quot;" />
   </Target>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>17.0</VCProjectVersion>
@@ -71,8 +71,8 @@
       </IgnoreSpecificDefaultLibraries>
     </Link>
     <PreBuildEvent>
-      <Command>del $(OutDir)\NewPlusPackage.msix /q
-MakeAppx.exe pack /d . /p $(OutDir)NewPlusPackage.msix /nv</Command>
+      <Command>del "$(OutDir)\NewPlusPackage.msix" /q
+MakeAppx.exe pack /d . /p "$(OutDir)NewPlusPackage.msix" /nv</Command>
     </PreBuildEvent>
     <PostBuildEvent>
       <Command>
@@ -104,8 +104,8 @@ MakeAppx.exe pack /d . /p $(OutDir)NewPlusPackage.msix /nv</Command>
       </IgnoreSpecificDefaultLibraries>
     </Link>
     <PreBuildEvent>
-      <Command>del $(OutDir)\NewPlusPackage.msix /q
-MakeAppx.exe pack /d . /p $(OutDir)NewPlusPackage.msix /nv</Command>
+      <Command>del "$(OutDir)\NewPlusPackage.msix" /q
+MakeAppx.exe pack /d . /p "$(OutDir)NewPlusPackage.msix" /nv</Command>
     </PreBuildEvent>
     <PostBuildEvent>
       <Command>
