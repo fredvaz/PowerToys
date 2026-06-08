@@ -14,6 +14,7 @@ namespace Microsoft.PowerToys.Settings.UI.Library
         public const int DefaultMonitorDetectionMode = 0; // 0 = foreground window monitor, 1 = cursor position
         public const bool DefaultShowWindowLabels = true;
         public const bool DefaultShowDesktopEntry = true;
+        public const bool DefaultUseCustomSwitcher = true; // custom Win32 overlay on by default
 
         public AltTabProperties()
         {
@@ -21,6 +22,7 @@ namespace Microsoft.PowerToys.Settings.UI.Library
             MonitorDetectionMode = new IntProperty(DefaultMonitorDetectionMode);
             ShowWindowLabels = new BoolProperty(DefaultShowWindowLabels);
             ShowDesktopEntry = new BoolProperty(DefaultShowDesktopEntry);
+            UseCustomSwitcher = new BoolProperty(DefaultUseCustomSwitcher);
         }
 
         [JsonPropertyName("filter-windows-by-monitor")]
@@ -34,6 +36,9 @@ namespace Microsoft.PowerToys.Settings.UI.Library
 
         [JsonPropertyName("show-desktop-entry")]
         public BoolProperty ShowDesktopEntry { get; set; }
+
+        [JsonPropertyName("use-custom-switcher")]
+        public BoolProperty UseCustomSwitcher { get; set; }
 
         public string ToJsonString()
         {

@@ -25,6 +25,15 @@
                     </tkcontrols:SettingsCard>
                 </controls:GPOInfoControl>
 
+                <!--  Switcher Mode  -->
+                <controls:SettingsGroup x:Uid="AltTabSwitcher_Switcher_GroupSettings" IsEnabled="{x:Bind ViewModel.IsEnabled, Mode=OneWay}">
+                    <tkcontrols:SettingsCard
+                        x:Uid="AltTabSwitcher_UseCustomSwitcher"
+                        HeaderIcon="{ui:FontIcon Glyph=&#xE737;}">
+                        <ToggleSwitch x:Uid="ToggleSwitch" IsOn="{x:Bind ViewModel.UseCustomSwitcher, Mode=TwoWay}" />
+                    </tkcontrols:SettingsCard>
+                </controls:SettingsGroup>
+
                 <!--  Window Filter Settings  -->
                 <controls:SettingsGroup x:Uid="AltTabSwitcher_WindowFilter_GroupSettings" IsEnabled="{x:Bind ViewModel.IsEnabled, Mode=OneWay}">
                     <tkcontrols:SettingsExpander

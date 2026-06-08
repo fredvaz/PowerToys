@@ -41,6 +41,7 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
             _monitorDetectionMode = Settings.Properties.MonitorDetectionMode.Value;
             _showWindowLabels = Settings.Properties.ShowWindowLabels.Value;
             _showDesktopEntry = Settings.Properties.ShowDesktopEntry.Value;
+            _useCustomSwitcher = Settings.Properties.UseCustomSwitcher.Value;
 
             SendConfigMSG = ipcMSGCallBackFunc;
         }
@@ -133,6 +134,20 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
             }
         }
 
+        public bool UseCustomSwitcher
+        {
+            get => _useCustomSwitcher;
+            set
+            {
+                if (value != _useCustomSwitcher)
+                {
+                    _useCustomSwitcher = value;
+                    Settings.Properties.UseCustomSwitcher.Value = value;
+                    NotifyPropertyChanged();
+                }
+            }
+        }
+
         public void NotifyPropertyChanged([CallerMemberName] string propertyName = null)
         {
             OnPropertyChanged(propertyName);
@@ -157,5 +172,6 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
         private int _monitorDetectionMode;
         private bool _showWindowLabels;
         private bool _showDesktopEntry;
+        private bool _useCustomSwitcher;
     }
 }
