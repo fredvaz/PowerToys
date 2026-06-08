@@ -258,8 +258,19 @@ public:
             else if (IsWindow(item.hwnd))
             {
                 if (IsIconic(item.hwnd))
+                {
+                    // Minimized: restore first. ShowWindow(SW_RESTORE) goes through
+                    // the Shell's path and brings the window to the front on its own.
                     ShowWindow(item.hwnd, SW_RESTORE);
-                SetForegroundWindow(item.hwnd);
+                }
+                else
+                {
+                    // Not minimized: SetForegroundWindow is blocked by the foreground
+                    // lock when the runner is not the current foreground process.
+                    // SwitchToThisWindow(hwnd, TRUE) is the same internal API that
+                    // the native Windows Alt+Tab uses — it bypasses the lock.
+                    SwitchToThisWindow(item.hwnd, TRUE);
+                }
             }
         }
         Hide();
