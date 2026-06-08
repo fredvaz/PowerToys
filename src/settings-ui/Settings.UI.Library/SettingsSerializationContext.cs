@@ -45,6 +45,7 @@ namespace Microsoft.PowerToys.Settings.UI.Library
     [JsonSerializable(typeof(OutGoingGeneralSettings))]
     [JsonSerializable(typeof(AdvancedPasteSettings))]
     [JsonSerializable(typeof(AlwaysOnTopSettings))]
+    [JsonSerializable(typeof(AltTabSettings))]
     [JsonSerializable(typeof(AwakeSettings))]
     [JsonSerializable(typeof(CmdNotFoundSettings))]
     [JsonSerializable(typeof(ColorPickerSettings))]
@@ -81,6 +82,7 @@ namespace Microsoft.PowerToys.Settings.UI.Library
     // Properties Classes
     [JsonSerializable(typeof(AdvancedPasteProperties))]
     [JsonSerializable(typeof(AlwaysOnTopProperties))]
+    [JsonSerializable(typeof(AltTabProperties))]
     [JsonSerializable(typeof(AwakeProperties))]
     [JsonSerializable(typeof(CmdPalProperties))]
     [JsonSerializable(typeof(ColorPickerProperties))]

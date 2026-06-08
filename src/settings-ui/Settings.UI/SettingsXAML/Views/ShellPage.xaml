@@ -271,6 +271,16 @@
                             AutomationProperties.AutomationId="AlwaysOnTopNavItem"
                             Icon="{ui:BitmapIcon Source=/Assets/Settings/Icons/AlwaysOnTop.png}" />
                         <NavigationViewItem
+                            x:Name="AltTabSwitcherNavigationItem"
+                            x:Uid="Shell_AltTabSwitcher"
+                            helpers:NavHelper.NavigateTo="views:AltTabPage"
+                            AutomationProperties.AutomationId="AltTabSwitcherNavItem"
+                            Icon="{ui:BitmapIcon Source=/Assets/Settings/Icons/AltTabSwitcher.png}">
+                            <NavigationViewItem.InfoBadge>
+                                <InfoBadge Style="{StaticResource NewInfoBadge}" />
+                            </NavigationViewItem.InfoBadge>
+                        </NavigationViewItem>
+                        <NavigationViewItem
                             x:Name="CropAndLockNavigationItem"
                             x:Uid="Shell_CropAndLock"
                             helpers:NavHelper.NavigateTo="views:CropAndLockPage"

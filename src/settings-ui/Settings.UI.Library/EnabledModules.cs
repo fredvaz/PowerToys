@@ -580,6 +580,23 @@ namespace Microsoft.PowerToys.Settings.UI.Library
             }
         }
 
+        private bool altTabSwitcher;
+
+        [JsonPropertyName("AltTabSwitcher")]
+        public bool AltTabSwitcher
+        {
+            get => altTabSwitcher;
+            set
+            {
+                if (altTabSwitcher != value)
+                {
+                    LogTelemetryEvent(value);
+                    altTabSwitcher = value;
+                    NotifyChange();
+                }
+            }
+        }
+
         private void NotifyChange()
         {
             notifyEnabledChangedAction?.Invoke();

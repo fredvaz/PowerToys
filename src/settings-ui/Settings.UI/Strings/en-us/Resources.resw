@@ -3254,6 +3254,66 @@ Activate by holding the key for the character you want to add an accent to, then
   <data name="AlwaysOnTop_ShortDescription" xml:space="preserve">
     <value>Pin a window</value>
   </data>
+  <data name="AltTabSwitcher.ModuleTitle" xml:space="preserve">
+    <value>Alt-Tab Switcher</value>
+    <comment>{Locked=Alt-Tab}</comment>
+  </data>
+  <data name="AltTabSwitcher.ModuleDescription" xml:space="preserve">
+    <value>Customize the Alt+Tab window switcher: filter windows to the current monitor, control window title visibility, and more.</value>
+    <comment>{Locked=Alt+Tab}</comment>
+  </data>
+  <data name="AltTabSwitcher_ShortDescription" xml:space="preserve">
+    <value>Customize Alt+Tab</value>
+    <comment>{Locked=Alt+Tab}</comment>
+  </data>
+  <data name="Shell_AltTabSwitcher.Content" xml:space="preserve">
+    <value>Alt-Tab Switcher</value>
+    <comment>{Locked=Alt-Tab}</comment>
+  </data>
+  <data name="AltTabSwitcher_EnableToggleControl_HeaderText.Header" xml:space="preserve">
+    <value>Alt-Tab Switcher</value>
+    <comment>{Locked=Alt-Tab}</comment>
+  </data>
+  <data name="AltTabSwitcher_WindowFilter_GroupSettings.Header" xml:space="preserve">
+    <value>Window filter</value>
+  </data>
+  <data name="AltTabSwitcher_FilterWindowsByMonitor.Header" xml:space="preserve">
+    <value>Show only windows from the current monitor</value>
+  </data>
+  <data name="AltTabSwitcher_FilterWindowsByMonitor.Description" xml:space="preserve">
+    <value>When active, Alt+Tab only lists windows visible on the current monitor</value>
+    <comment>{Locked=Alt+Tab}</comment>
+  </data>
+  <data name="AltTabSwitcher_MonitorDetectionMode.Header" xml:space="preserve">
+    <value>Determine current monitor by</value>
+  </data>
+  <data name="AltTabSwitcher_MonitorDetectionMode_ForegroundWindow.Content" xml:space="preserve">
+    <value>Foreground window</value>
+  </data>
+  <data name="AltTabSwitcher_MonitorDetectionMode_CursorPosition.Content" xml:space="preserve">
+    <value>Mouse cursor position</value>
+  </data>
+  <data name="AltTabSwitcher_Appearance_GroupSettings.Header" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="AltTabSwitcher_ShowWindowLabels.Header" xml:space="preserve">
+    <value>Show window titles</value>
+  </data>
+  <data name="AltTabSwitcher_ShowWindowLabels.Description" xml:space="preserve">
+    <value>Display the window title below each thumbnail in Alt+Tab</value>
+    <comment>{Locked=Alt+Tab}</comment>
+  </data>
+  <data name="AltTabSwitcher_ShowDesktopEntry.Header" xml:space="preserve">
+    <value>Show Desktop entry</value>
+  </data>
+  <data name="AltTabSwitcher_ShowDesktopEntry.Description" xml:space="preserve">
+    <value>Include a "Show Desktop" button in the Alt+Tab switcher</value>
+    <comment>{Locked=Alt+Tab}</comment>
+  </data>
+  <data name="LearnMore_AltTabSwitcher.Text" xml:space="preserve">
+    <value>Learn more about Alt-Tab Switcher</value>
+    <comment>{Locked=Alt-Tab Switcher}</comment>
+  </data>
   <data name="LightSwitch_ThemeToggle_Shortcut.Header" xml:space="preserve">
     <value>Theme toggle shortcut</value>
   </data>

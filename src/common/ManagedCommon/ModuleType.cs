@@ -8,6 +8,7 @@ namespace ManagedCommon
     {
         AdvancedPaste,
         AlwaysOnTop,
+        AltTabSwitcher,
         Awake,
         ColorPicker,
         CmdPal,

@@ -58,6 +58,7 @@ namespace Microsoft.PowerToys.Settings.UI.Helpers
             {
                 ModuleType.AdvancedPaste => typeof(AdvancedPastePage),
                 ModuleType.AlwaysOnTop => typeof(AlwaysOnTopPage),
+                ModuleType.AltTabSwitcher => typeof(AltTabPage),
                 ModuleType.Awake => typeof(AwakePage),
                 ModuleType.CmdPal => typeof(CmdPalPage),
                 ModuleType.ColorPicker => typeof(ColorPickerPage),
