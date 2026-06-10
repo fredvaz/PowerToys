@@ -41,7 +41,6 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
             _monitorDetectionMode = Settings.Properties.MonitorDetectionMode.Value;
             _showWindowLabels = Settings.Properties.ShowWindowLabels.Value;
             _showDesktopEntry = Settings.Properties.ShowDesktopEntry.Value;
-            _useCustomSwitcher = Settings.Properties.UseCustomSwitcher.Value;
 
             SendConfigMSG = ipcMSGCallBackFunc;
         }
@@ -134,15 +133,14 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
             }
         }
 
-        public bool UseCustomSwitcher
+        public HotkeySettings ActivationShortcut
         {
-            get => _useCustomSwitcher;
+            get => Settings.Properties.ActivationShortcut;
             set
             {
-                if (value != _useCustomSwitcher)
+                if (Settings.Properties.ActivationShortcut != value)
                 {
-                    _useCustomSwitcher = value;
-                    Settings.Properties.UseCustomSwitcher.Value = value;
+                    Settings.Properties.ActivationShortcut = value ?? Settings.Properties.DefaultActivationShortcut;
                     NotifyPropertyChanged();
                 }
             }
@@ -172,6 +170,5 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
         private int _monitorDetectionMode;
         private bool _showWindowLabels;
         private bool _showDesktopEntry;
-        private bool _useCustomSwitcher;
     }
 }

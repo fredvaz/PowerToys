@@ -5,6 +5,7 @@
 #include <common/utils/winapi_error.h>
 #include <common/SettingsAPI/settings_objects.h>
 #include <common/utils/gpo.h>
+#include <common/utils/json.h>
 
 #include <winreg.h>
 
@@ -24,7 +25,7 @@ namespace SettingsKeys
     const wchar_t MonitorDetectionMode[]   = L"monitor-detection-mode";
     const wchar_t ShowWindowLabels[]       = L"show-window-labels";
     const wchar_t ShowDesktopEntry[]       = L"show-desktop-entry";
-    const wchar_t UseCustomSwitcher[]      = L"use-custom-switcher";
+    const wchar_t ActivationShortcut[]     = L"activation-shortcut";
 }
 
 namespace RegKeys
@@ -42,7 +43,17 @@ struct AltTabSwitcherSettings
     int  monitorDetectionMode   = 0;    // 0 = foreground window, 1 = cursor
     bool showWindowLabels       = true;
     bool showDesktopEntry       = true;
-    bool useCustomSwitcher      = true; // show our overlay instead of native
+
+    // Activation hotkey — the chord that opens/cycles the switcher.
+    // Default is Alt+Tab. The modifier(s) are held while cycling; releasing
+    // them commits the selection.
+    bool hkWin   = false;
+    bool hkCtrl  = false;
+    bool hkAlt   = true;
+    bool hkShift = false;
+    UINT hkCode  = VK_TAB;
+
+    bool HasModifier() const { return hkWin || hkCtrl || hkAlt || hkShift; }
 };
 
 // ─── per-item data for the overlay ──────────────────────────────────────────
@@ -62,7 +73,7 @@ static constexpr int ICON_SZ = 52;   // icon drawing size
 static constexpr int MAX_COL = 10;   // maximum items per row
 static constexpr int PAD_H   = 24;   // horizontal outer padding
 static constexpr int PAD_V   = 20;   // vertical outer padding
-static constexpr int HDR_H   = 36;   // header strip height
+static constexpr int HDR_H   = 0;    // header strip height (no title)
 
 // ─── colour palette ──────────────────────────────────────────────────────────
 
@@ -71,7 +82,8 @@ static constexpr COLORREF COL_SEL_BG   = RGB(  0,  80, 160);
 static constexpr COLORREF COL_SEL_BRD  = RGB(  0, 120, 215);
 static constexpr COLORREF COL_TXT      = RGB(220, 220, 220);
 static constexpr COLORREF COL_TXT_DIM  = RGB(150, 150, 150);
-static constexpr COLORREF COL_DIVIDER  = RGB( 55,  55,  55);
+static constexpr COLORREF COL_HOVER_BG = RGB( 48,  48,  48); // subtle hover fill
+static constexpr COLORREF COL_HOVER_BRD= RGB( 80,  80,  80);
 
 // ─── registry helpers ────────────────────────────────────────────────────────
 
@@ -108,18 +120,61 @@ static bool IsAltTabCandidateWindow(HWND hwnd)
     return true;
 }
 
-// ITaskList_Deleted – native Alt+Tab fallback (when useCustomSwitcher == false)
-static const wchar_t ITASKLIST_DELETED[] = L"ITaskList_Deleted";
+// ─── foreground activation ────────────────────────────────────────────────────
 
-static bool HideWindowFromAltTab(HWND hwnd)
+// Bring a window to the foreground reliably.
+//
+// SetForegroundWindow is normally refused when the caller is not the foreground
+// process. Our overlay is WS_EX_NOACTIVATE, so the runner never becomes
+// foreground — that is why a bare SwitchToThisWindow only flashed the taskbar for
+// non-minimized windows while the minimized path (ShowWindow(SW_RESTORE), which
+// the shell treats as an activation) worked.
+//
+// Windows Walker gets away with a plain SetForegroundWindow because PT Run *is*
+// the foreground window when it activates a target (see
+// src/modules/launcher/Plugins/Microsoft.Plugin.WindowWalker/Components/Window.cs
+// SwitchToWindow). We mirror Walker's restore logic (ShowWindow(SW_RESTORE) with a
+// WM_SYSCOMMAND/SC_RESTORE fallback for elevated targets) but additionally bypass
+// the foreground lock via the AttachThreadInput trick so it works from our
+// non-foreground context.
+static void ForceForegroundWindow(HWND hwnd)
 {
-    if (GetPropW(hwnd, ITASKLIST_DELETED) != nullptr) return false;
-    return SetPropW(hwnd, ITASKLIST_DELETED, reinterpret_cast<HANDLE>(1)) != FALSE;
-}
+    if (!hwnd || !IsWindow(hwnd)) return;
 
-static void ShowWindowInAltTab(HWND hwnd)
-{
-    RemovePropW(hwnd, ITASKLIST_DELETED);
+    if (IsIconic(hwnd))
+    {
+        if (!ShowWindow(hwnd, SW_RESTORE))
+            SendMessageW(hwnd, WM_SYSCOMMAND, SC_RESTORE, 0);
+    }
+
+    HWND  fg           = GetForegroundWindow();
+    DWORD thisThread   = GetCurrentThreadId();
+    DWORD fgThread     = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
+    DWORD targetThread = GetWindowThreadProcessId(hwnd, nullptr);
+
+    // Temporarily clear the foreground lock timeout so the call is honored.
+    DWORD lockTimeout = 0;
+    SystemParametersInfoW(SPI_GETFOREGROUNDLOCKTIMEOUT, 0, &lockTimeout, 0);
+    SystemParametersInfoW(SPI_SETFOREGROUNDLOCKTIMEOUT, 0, nullptr, SPIF_SENDCHANGE);
+
+    bool attachedFg = fgThread && fgThread != thisThread &&
+                      AttachThreadInput(thisThread, fgThread, TRUE);
+    bool attachedTarget = targetThread && targetThread != thisThread &&
+                          targetThread != fgThread &&
+                          AttachThreadInput(thisThread, targetThread, TRUE);
+
+    BringWindowToTop(hwnd);
+    SetForegroundWindow(hwnd);
+    SetActiveWindow(hwnd);
+    SetFocus(hwnd);
+
+    if (attachedTarget) AttachThreadInput(thisThread, targetThread, FALSE);
+    if (attachedFg)     AttachThreadInput(thisThread, fgThread, FALSE);
+
+    // Restore the previous foreground lock timeout.
+    SystemParametersInfoW(SPI_SETFOREGROUNDLOCKTIMEOUT, 0,
+                          reinterpret_cast<PVOID>(static_cast<UINT_PTR>(lockTimeout)),
+                          SPIF_SENDCHANGE);
 }
 
 // ─── custom overlay window ───────────────────────────────────────────────────
@@ -164,6 +219,8 @@ public:
         BuildWindowList(monitor, filterByMonitor, showDesktop);
         if (s_items.empty()) return;
 
+        s_hoverIdx = -1;
+
         // Initial selection: index 1 for forward (like native Alt+Tab),
         // last index for reverse.
         if (selectPrev)
@@ -196,6 +253,11 @@ public:
                 nullptr);
             if (!s_hwnd) return;
             SetLayeredWindowAttributes(s_hwnd, 0, 240, LWA_ALPHA); // ~94 % opaque
+
+            // Rounded corners (Win11 DWM compositor).
+            DWM_WINDOW_CORNER_PREFERENCE corner = DWMWCP_ROUND;
+            DwmSetWindowAttribute(s_hwnd, DWMWA_WINDOW_CORNER_PREFERENCE,
+                                  &corner, sizeof(corner));
         }
         else
         {
@@ -211,6 +273,7 @@ public:
     {
         if (s_hwnd) ShowWindow(s_hwnd, SW_HIDE);
         s_items.clear();
+        s_hoverIdx = -1;
     }
 
     static void Destroy()
@@ -249,28 +312,19 @@ public:
             const SwitcherItem& item = s_items[s_selIdx];
             if (item.hwnd == nullptr)
             {
-                // "Show Desktop" – send Win+D
-                keybd_event(VK_LWIN, 0, 0, 0);
-                keybd_event('D', 0, 0, 0);
-                keybd_event('D', 0, KEYEVENTF_KEYUP, 0);
-                keybd_event(VK_LWIN, 0, KEYEVENTF_KEYUP, 0);
+                // "Show Desktop" – minimize all windows via the shell tray
+                // (MIN_ALL == 419). Injecting Win+D with keybd_event was unreliable
+                // here: the synthetic keys race the real modifier key-up that is
+                // still being processed by our low-level hook, so the desktop never
+                // showed. Posting the shell command sidesteps the keyboard entirely.
+                if (HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr))
+                    PostMessageW(tray, WM_COMMAND, static_cast<WPARAM>(419), 0);
             }
             else if (IsWindow(item.hwnd))
             {
-                if (IsIconic(item.hwnd))
-                {
-                    // Minimized: restore first. ShowWindow(SW_RESTORE) goes through
-                    // the Shell's path and brings the window to the front on its own.
-                    ShowWindow(item.hwnd, SW_RESTORE);
-                }
-                else
-                {
-                    // Not minimized: SetForegroundWindow is blocked by the foreground
-                    // lock when the runner is not the current foreground process.
-                    // SwitchToThisWindow(hwnd, TRUE) is the same internal API that
-                    // the native Windows Alt+Tab uses — it bypasses the lock.
-                    SwitchToThisWindow(item.hwnd, TRUE);
-                }
+                // Handles both minimized (restore) and background windows, and
+                // bypasses the foreground lock from our non-foreground context.
+                ForceForegroundWindow(item.hwnd);
             }
         }
         Hide();
@@ -368,24 +422,9 @@ private:
         FillRect(mem, &rc, bgBr);
         DeleteObject(bgBr);
 
-        // ── header ────────────────────────────────────────────────────────
-        HGDIOBJ ofont = SelectObject(mem, s_fontHdr);
-        SetBkMode(mem, TRANSPARENT);
-        SetTextColor(mem, COL_TXT);
-        RECT hdrRc{ 0, 0, W, HDR_H };
-        DrawTextW(mem, L"Alt-Tab Switcher", -1, &hdrRc,
-                  DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-
-        // Divider
-        HPEN pen = CreatePen(PS_SOLID, 1, COL_DIVIDER);
-        HGDIOBJ open = SelectObject(mem, pen);
-        MoveToEx(mem, PAD_H, HDR_H, nullptr);
-        LineTo(mem, W - PAD_H, HDR_H);
-        SelectObject(mem, open);
-        DeleteObject(pen);
-
         // ── items ─────────────────────────────────────────────────────────
-        SelectObject(mem, s_font);
+        SetBkMode(mem, TRANSPARENT);
+        HGDIOBJ ofont = SelectObject(mem, s_font);
         int cols = std::min<int>(static_cast<int>(s_items.size()), MAX_COL);
 
         for (int i = 0; i < static_cast<int>(s_items.size()); ++i)
@@ -400,6 +439,18 @@ private:
             {
                 HPEN   bp = CreatePen(PS_SOLID, 2, COL_SEL_BRD);
                 HBRUSH bb = CreateSolidBrush(COL_SEL_BG);
+                HGDIOBJ op = SelectObject(mem, bp);
+                HGDIOBJ ob = SelectObject(mem, bb);
+                RoundRect(mem, cx + 4, cy + 4,
+                               cx + CELL_W - 4, cy + CELL_H - 4, 10, 10);
+                SelectObject(mem, op); SelectObject(mem, ob);
+                DeleteObject(bp); DeleteObject(bb);
+            }
+            // Subtle hover highlight (does not change the actual selection)
+            else if (i == s_hoverIdx)
+            {
+                HPEN   bp = CreatePen(PS_SOLID, 1, COL_HOVER_BRD);
+                HBRUSH bb = CreateSolidBrush(COL_HOVER_BG);
                 HGDIOBJ op = SelectObject(mem, bp);
                 HGDIOBJ ob = SelectObject(mem, bb);
                 RoundRect(mem, cx + 4, cy + 4,
@@ -479,10 +530,17 @@ private:
             return 0;
         }
 
+        // Hover only highlights a thumbnail for an interactive feel — it does NOT
+        // change the selection. Only a left click selects and activates an item,
+        // matching the native Windows task switcher.
         case WM_MOUSEMOVE:
         {
+            TRACKMOUSEEVENT tme{ sizeof(tme), TME_LEAVE, hwnd, 0 };
+            TrackMouseEvent(&tme);
+
             int mx = GET_X_LPARAM(lp), my = GET_Y_LPARAM(lp);
             int cols = std::min<int>(static_cast<int>(s_items.size()), MAX_COL);
+            int hov = -1;
             for (int i = 0; i < static_cast<int>(s_items.size()); ++i)
             {
                 int col = i % cols, row = i / cols;
@@ -492,12 +550,17 @@ private:
                         HDR_H + PAD_V + (row + 1) * CELL_H };
                 if (mx >= r.left && mx < r.right && my >= r.top && my < r.bottom)
                 {
-                    if (s_selIdx != i) { s_selIdx = i; Redraw(); }
-                    return 0;
+                    hov = i;
+                    break;
                 }
             }
+            if (s_hoverIdx != hov) { s_hoverIdx = hov; Redraw(); }
             return 0;
         }
+
+        case WM_MOUSELEAVE:
+            if (s_hoverIdx != -1) { s_hoverIdx = -1; Redraw(); }
+            return 0;
 
         case WM_DESTROY:
             s_hwnd = nullptr;
@@ -510,32 +573,17 @@ private:
     static HWND                    s_hwnd;
     static std::vector<SwitcherItem> s_items;
     static int                     s_selIdx;
+    static int                     s_hoverIdx;
     static HFONT                   s_font;
     static HFONT                   s_fontHdr;
 };
 
-HWND                      AltTabOverlay::s_hwnd    = nullptr;
+HWND                      AltTabOverlay::s_hwnd     = nullptr;
 std::vector<SwitcherItem> AltTabOverlay::s_items;
-int                       AltTabOverlay::s_selIdx  = 0;
+int                       AltTabOverlay::s_selIdx   = 0;
+int                       AltTabOverlay::s_hoverIdx = -1;
 HFONT                     AltTabOverlay::s_font     = nullptr;
 HFONT                     AltTabOverlay::s_fontHdr  = nullptr;
-
-// ─── EnumWindows helper for native filter mode ───────────────────────────────
-
-struct FilterCtx
-{
-    HMONITOR         targetMonitor;
-    std::vector<HWND> windowsToHide;
-};
-
-static BOOL CALLBACK EnumForNativeFilter(HWND hwnd, LPARAM lp)
-{
-    auto* ctx = reinterpret_cast<FilterCtx*>(lp);
-    if (!IsAltTabCandidateWindow(hwnd)) return TRUE;
-    if (MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) != ctx->targetMonitor)
-        ctx->windowsToHide.push_back(hwnd);
-    return TRUE;
-}
 
 // ─── PowerToys module ────────────────────────────────────────────────────────
 
@@ -586,7 +634,6 @@ public:
         UninstallHook();
         AltTabOverlay::Destroy();
         AltTabOverlay::Unregister();
-        RestoreAllHiddenWindows();
     }
 
     virtual bool is_enabled() override { return m_enabled; }
@@ -641,71 +688,55 @@ private:
         return MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
     }
 
+    // ── hotkey helpers ──────────────────────────────────────────────────────
+
+    // Are all modifiers required by the configured hotkey currently held?
+    bool RequiredModifiersHeld() const
+    {
+        if (m_settings.hkAlt   && !(GetAsyncKeyState(VK_MENU)    & 0x8000)) return false;
+        if (m_settings.hkCtrl  && !(GetAsyncKeyState(VK_CONTROL) & 0x8000)) return false;
+        if (m_settings.hkShift && !(GetAsyncKeyState(VK_SHIFT)   & 0x8000)) return false;
+        if (m_settings.hkWin   && !((GetAsyncKeyState(VK_LWIN) & 0x8000) ||
+                                    (GetAsyncKeyState(VK_RWIN) & 0x8000))) return false;
+        return true;
+    }
+
+    // Does this released virtual-key belong to one of the hotkey's modifiers?
+    bool IsRequiredModifierKey(DWORD vk) const
+    {
+        if (m_settings.hkAlt   && (vk == VK_MENU    || vk == VK_LMENU    || vk == VK_RMENU))    return true;
+        if (m_settings.hkCtrl  && (vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL)) return true;
+        if (m_settings.hkShift && (vk == VK_SHIFT   || vk == VK_LSHIFT   || vk == VK_RSHIFT))   return true;
+        if (m_settings.hkWin   && (vk == VK_LWIN    || vk == VK_RWIN))                          return true;
+        return false;
+    }
+
     // ── event handlers ────────────────────────────────────────────────────
 
-    // Called on Alt+Tab keydown.
-    // Returns true when the keystroke should be swallowed.
-    bool OnAltTabDown(bool shiftHeld)
+    // Called when the activation key is pressed with the required modifiers held.
+    // Opens the switcher, or cycles selection if already open. Always swallowed.
+    bool OnActivationKey(bool reverse)
     {
-        if (m_settings.useCustomSwitcher)
+        if (!AltTabOverlay::IsVisible())
         {
-            if (!AltTabOverlay::IsVisible())
-            {
-                AltTabOverlay::Show(GetTargetMonitor(),
-                                    m_settings.filterWindowsByMonitor,
-                                    m_settings.showDesktopEntry,
-                                    shiftHeld);
-            }
-            else
-            {
-                shiftHeld ? AltTabOverlay::SelectPrev()
-                           : AltTabOverlay::SelectNext();
-            }
-            return true; // swallow → native overlay never opens
+            AltTabOverlay::Show(GetTargetMonitor(),
+                                m_settings.filterWindowsByMonitor,
+                                m_settings.showDesktopEntry,
+                                reverse);
         }
         else
         {
-            // Native filter mode
-            if (!m_settings.filterWindowsByMonitor) return false;
-            {
-                std::lock_guard<std::mutex> lk(m_hiddenMtx);
-                if (!m_hiddenWindows.empty()) return false;
-            }
-            HideOffMonitorWindows();
-            return false; // let the native Alt+Tab open
+            reverse ? AltTabOverlay::SelectPrev()
+                    : AltTabOverlay::SelectNext();
         }
+        return true;
     }
 
-    void OnAltReleased()
+    // Called when a modifier of the chord is released — commit the selection.
+    void OnCommit()
     {
-        if (m_settings.useCustomSwitcher)
-        {
-            if (AltTabOverlay::IsVisible())
-                AltTabOverlay::ActivateSelected();
-        }
-        else
-        {
-            RestoreAllHiddenWindows();
-        }
-    }
-
-    // ── native filter helpers ─────────────────────────────────────────────
-
-    void HideOffMonitorWindows()
-    {
-        std::lock_guard<std::mutex> lk(m_hiddenMtx);
-        FilterCtx ctx{ GetTargetMonitor(), {} };
-        EnumWindows(EnumForNativeFilter, reinterpret_cast<LPARAM>(&ctx));
-        for (HWND hw : ctx.windowsToHide)
-            if (HideWindowFromAltTab(hw)) m_hiddenWindows.push_back(hw);
-    }
-
-    void RestoreAllHiddenWindows()
-    {
-        std::lock_guard<std::mutex> lk(m_hiddenMtx);
-        for (HWND hw : m_hiddenWindows)
-            if (IsWindow(hw)) ShowWindowInAltTab(hw);
-        m_hiddenWindows.clear();
+        if (AltTabOverlay::IsVisible())
+            AltTabOverlay::ActivateSelected();
     }
 
     // ── keyboard hook ─────────────────────────────────────────────────────
@@ -716,14 +747,18 @@ private:
         {
             auto* k = reinterpret_cast<KBDLLHOOKSTRUCT*>(lp);
 
+            const auto& cfg = s_instance->m_settings;
+
             if (wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN)
             {
-                // Alt+Tab (or Shift+Alt+Tab)
-                if (k->vkCode == VK_TAB && (GetAsyncKeyState(VK_MENU) & 0x8000))
+                // Activation key + required modifiers (default Alt+Tab).
+                if (k->vkCode == cfg.hkCode && s_instance->RequiredModifiersHeld())
                 {
-                    bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
-                    if (s_instance->OnAltTabDown(shift))
-                        return 1; // swallow
+                    // Shift reverses direction, but only when Shift is not itself
+                    // part of the configured chord.
+                    bool reverse = !cfg.hkShift && (GetAsyncKeyState(VK_SHIFT) & 0x8000);
+                    if (s_instance->OnActivationKey(reverse))
+                        return 1; // swallow → native overlay never opens
                 }
                 // Escape dismisses our overlay
                 else if (k->vkCode == VK_ESCAPE && AltTabOverlay::IsVisible())
@@ -734,11 +769,15 @@ private:
             }
             else if (wp == WM_KEYUP || wp == WM_SYSKEYUP)
             {
-                if (k->vkCode == VK_MENU ||
-                    k->vkCode == VK_LMENU ||
-                    k->vkCode == VK_RMENU)
+                if (AltTabOverlay::IsVisible())
                 {
-                    s_instance->OnAltReleased();
+                    // Commit when a chord modifier is released (the Alt-Tab idiom),
+                    // or — for a modifier-less hotkey — when the trigger key is let go.
+                    if (s_instance->IsRequiredModifierKey(k->vkCode) ||
+                        (!cfg.HasModifier() && k->vkCode == cfg.hkCode))
+                    {
+                        s_instance->OnCommit();
+                    }
                 }
             }
         }
@@ -769,8 +808,32 @@ private:
             m_settings.showWindowLabels = *x;
         if (auto x = v.get_bool_value(SettingsKeys::ShowDesktopEntry))
             m_settings.showDesktopEntry = *x;
-        if (auto x = v.get_bool_value(SettingsKeys::UseCustomSwitcher))
-            m_settings.useCustomSwitcher = *x;
+
+        // Activation hotkey. A HotkeySettings property is serialized as its own
+        // object directly under "properties" (no "value" wrapper), so it is read
+        // from the raw json rather than via get_*_value.
+        try
+        {
+            auto raw = v.get_raw_json();
+            if (raw.HasKey(L"properties"))
+            {
+                auto props = raw.GetNamedObject(L"properties");
+                if (props.HasKey(SettingsKeys::ActivationShortcut))
+                {
+                    auto hk = PowerToysSettings::HotkeyObject::from_json(
+                        props.GetNamedObject(SettingsKeys::ActivationShortcut));
+                    if (hk.get_code() != 0) // ignore a cleared hotkey
+                    {
+                        m_settings.hkWin   = hk.win_pressed();
+                        m_settings.hkCtrl  = hk.ctrl_pressed();
+                        m_settings.hkAlt   = hk.alt_pressed();
+                        m_settings.hkShift = hk.shift_pressed();
+                        m_settings.hkCode  = hk.get_code();
+                    }
+                }
+            }
+        }
+        catch (...) {}
 
         if (m_enabled) ApplyRegistrySettings(m_settings);
     }
@@ -781,8 +844,6 @@ private:
     bool                      m_enabled  = false;
     HHOOK                     m_hook     = nullptr;
     AltTabSwitcherSettings    m_settings;
-    std::vector<HWND>         m_hiddenWindows;
-    std::mutex                m_hiddenMtx;
 
     static AltTabSwitcherModule* s_instance;
 };

@@ -3310,14 +3310,14 @@ Activate by holding the key for the character you want to add an accent to, then
     <value>Include a "Show Desktop" button in the Alt+Tab switcher</value>
     <comment>{Locked=Alt+Tab}</comment>
   </data>
-  <data name="AltTabSwitcher_Switcher_GroupSettings.Header" xml:space="preserve">
-    <value>Switcher mode</value>
+  <data name="AltTabSwitcher_Activation_GroupSettings.Header" xml:space="preserve">
+    <value>Activation</value>
   </data>
-  <data name="AltTabSwitcher_UseCustomSwitcher.Header" xml:space="preserve">
-    <value>Use custom PowerToys Alt+Tab window</value>
+  <data name="AltTabSwitcher_ActivationShortcut.Header" xml:space="preserve">
+    <value>Activation shortcut</value>
   </data>
-  <data name="AltTabSwitcher_UseCustomSwitcher.Description" xml:space="preserve">
-    <value>Replaces the native Alt+Tab with a PowerToys overlay that supports per-monitor filtering. Enabled by default.</value>
+  <data name="AltTabSwitcher_ActivationShortcut.Description" xml:space="preserve">
+    <value>Hold this shortcut to open the switcher, tap the last key to cycle, and release to switch. Defaults to Alt+Tab.</value>
     <comment>{Locked=Alt+Tab}</comment>
   </data>
   <data name="LearnMore_AltTabSwitcher.Text" xml:space="preserve">
